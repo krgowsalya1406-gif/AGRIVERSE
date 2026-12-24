@@ -1,0 +1,169 @@
+diff --git a/README.md b/README.md
+index c7acd5a..e9b54fa 100644
+--- a/README.md
++++ b/README.md
+@@ -38,7 +38,7 @@ Render's free plan sleeps when idle, so the first visit afterwards is slow.
+ |---|---|---|
+ | AI tools (chat, photo diagnosis, advisors) | `ANTHROPIC_API_KEY` (paid) | Shows "not configured"; no output |
+ | Live mandi prices | `DATA_GOV_API_KEY` (free, data.gov.in) | Links to AGMARKNET / e-NAM |
+-| Google sign-in | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APP_URL` | Button disabled. Redirect URI: `APP_URL/api/auth/google/callback` |
++| Google sign-in with email code | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APP_URL`, `SMTP_URL`, `MAIL_FROM` | Button disabled. Redirect URI: `APP_URL/api/auth/google/callback` |
+ | Password reset email | `SMTP_URL`, `APP_URL` | Shows "not configured" |
+ | Weather | none (Open-Meteo) | Free tier is for non-commercial use; get a plan before commercial launch |
+ 
+diff --git a/client/src/main.tsx b/client/src/main.tsx
+index a6196cb..8b00a60 100644
+--- a/client/src/main.tsx
++++ b/client/src/main.tsx
+@@ -7,7 +7,7 @@ import Layout from './components/Layout';
+ import { State } from './components/ui';
+ import Home from './pages/Home';
+ import Privacy from './pages/Privacy';
+-import { SignIn, SignUp, Forgot, Reset, Profile } from './pages/Auth';
++import { SignIn, SignUp, Verify, Forgot, Reset, Profile } from './pages/Auth';
+ 
+ // Split the signed-in screens so the first load stays small on slow networks.
+ const Dashboard = lazy(() => import('./pages/Dashboard'));
+@@ -39,6 +39,7 @@ createRoot(document.getElementById('root')!).render(
+             <Route path="/" element={<Home />} />
+             <Route element={<Layout />}>
+               <Route path="/signin" element={<SignIn />} />
++              <Route path="/verify" element={<Verify />} />
+               <Route path="/signup" element={<SignUp />} />
+               <Route path="/forgot" element={<Forgot />} />
+               <Route path="/reset" element={<Reset />} />
+diff --git a/client/src/pages/Auth.tsx b/client/src/pages/Auth.tsx
+index 92cafe7..47db360 100644
+--- a/client/src/pages/Auth.tsx
++++ b/client/src/pages/Auth.tsx
+@@ -56,7 +56,7 @@ export function SignIn() {
+   if (user) return <Navigate to={from} replace />;
+   return (
+     <Shell title="Sign In">
+-      {params.get('error') && <div className="mb-3"><Note tone="error">{params.get('error') === 'google_not_configured' ? 'Google Sign-In is not configured.' : params.get('error') === 'disabled' ? 'This account has been disabled.' : 'Google sign-in failed. Please try again.'}</Note></div>}
++      {params.get('error') && <div className="mb-3"><Note tone="error">{params.get('error') === 'google_not_configured' ? 'Google Sign-In is not configured.' : params.get('error') === 'disabled' ? 'This account has been disabled.' : params.get('error') === 'otp_failed' ? 'We could not email your code. Please try again.' : 'Google sign-in failed. Please try again.'}</Note></div>}
+       <Form reset={false} submit="Sign In" fields={[{ name: 'email', label: 'Email', type: 'email', required: true, wide: true }]} onSubmit={async (v) => {
+         const r = await api('/auth/login', 'POST', { email: v.email, password: v.password, remember: v.remember === 'on' });
+         setUser(r.user); nav(from, { replace: true });
+@@ -72,6 +72,25 @@ export function SignIn() {
+   );
+ }
+ 
++export function Verify() {
++  const { user, setUser, setLang } = useApp();
++  const nav = useNavigate();
++  const [msg, setMsg] = useState('');
++  if (user) return <Navigate to={user.mobile || user.role === 'admin' ? '/dashboard' : '/profile?complete=1'} replace />;
++  return (
++    <Shell title="Enter your code">
++      <p className="mb-4">We emailed a 6-digit code to your Google account. It is valid for 5 minutes.</p>
++      <Form reset={false} submit="Verify and sign in" fields={[{ name: 'code', label: 'Code', required: true, wide: true }]} onSubmit={async (v) => {
++        const r = await api('/auth/otp/verify', 'POST', { code: v.code });
++        setUser(r.user); setLang(r.user.language);
++      }} />
++      <button type="button" className="btn-light btn-sm mt-4" onClick={() => api('/auth/otp/resend', 'POST').then((r) => setMsg(r.message)).catch((e) => setMsg(e.message))}>Send a new code</button>
++      {msg && <p className="mt-2 text-sm" role="status">{msg}</p>}
++      <Link to="/signin" className="mt-4 block text-leaf-700 underline">Back to Sign In</Link>
++    </Shell>
++  );
++}
++
+ export function SignUp() {
+   const { user, setUser, setLang } = useApp();
+   const nav = useNavigate();
+diff --git a/render.yaml b/render.yaml
+index d872e4f..4ecf4e1 100644
+--- a/render.yaml
++++ b/render.yaml
+@@ -18,3 +18,5 @@ services:
+       - { key: DATA_GOV_API_KEY, sync: false }
+       - { key: GOOGLE_CLIENT_ID, sync: false }
+       - { key: GOOGLE_CLIENT_SECRET, sync: false }
++      - { key: SMTP_URL, sync: false }
++      - { key: MAIL_FROM, sync: false }
+diff --git a/server/src/routes/auth.js b/server/src/routes/auth.js
+index eb8f10c..62086f9 100644
+--- a/server/src/routes/auth.js
++++ b/server/src/routes/auth.js
+@@ -110,8 +110,46 @@ r.post('/reset', limiter, h(async (req, res) => {
+   res.json({ message: 'Password updated. Please sign in.' });
+ }));
+ 
++// ---- Email OTP, second step after Google (needs SMTP_URL) ----
++const sendOtp = async (u) => {
++  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
++  await q(
++    `INSERT INTO login_otps(user_id,code_hash,expires_at) VALUES($1,$2,now()+interval '5 minutes')
++     ON CONFLICT (user_id) DO UPDATE SET code_hash=EXCLUDED.code_hash, expires_at=EXCLUDED.expires_at, attempts=0, sent_at=now()`,
++    [u.id, sha(code)]);
++  await nodemailer.createTransport(process.env.SMTP_URL).sendMail({
++    from: process.env.MAIL_FROM || 'AGRIVERSE <no-reply@agriverse.local>', to: u.email,
++    subject: 'Your AGRIVERSE sign-in code',
++    text: `Your sign-in code is ${code}. It is valid for 5 minutes. Do not share it.`,
++  });
++};
++const pendingUser = async (req) => {
++  const u = req.session.otpUserId && await one('SELECT * FROM users WHERE id=$1 AND active', [req.session.otpUserId]);
++  if (!u) fail(400, 'Please start again with Continue with Google');
++  return u;
++};
++
++r.post('/otp/verify', limiter, h(async (req, res) => {
++  const d = parse(z.object({ code: z.string().trim().regex(/^\d{6}$/, 'enter the 6-digit code') }), req.body);
++  const u = await pendingUser(req);
++  // Count the attempt first, so parallel guesses cannot get past the limit of 5.
++  const row = await one('UPDATE login_otps SET attempts=attempts+1 WHERE user_id=$1 AND attempts<5 AND expires_at>now() RETURNING code_hash', [u.id]);
++  if (!row) fail(400, 'This code has expired. Request a new one.');
++  if (row.code_hash !== sha(d.code)) fail(400, 'Wrong code');
++  await q('DELETE FROM login_otps WHERE user_id=$1', [u.id]);
++  await login(req, u.id, true);
++  res.json({ user: publicUser(u) });
++}));
++
++r.post('/otp/resend', limiter, h(async (req, res) => {
++  const u = await pendingUser(req);
++  if (await one("SELECT 1 FROM login_otps WHERE user_id=$1 AND sent_at>now()-interval '1 minute'", [u.id])) fail(429, 'Wait a minute before asking for another code');
++  await sendOtp(u);
++  res.json({ message: 'A new code has been sent.' });
++}));
++
+ // ---- Google OAuth 2.0 (needs GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, APP_URL) ----
+-export const googleReady = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.APP_URL);
++export const googleReady = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.APP_URL && process.env.SMTP_URL);
+ const redirectUri = () => `${process.env.APP_URL}/api/auth/google/callback`;
+ 
+ r.get('/google', limiter, (req, res) => {
+@@ -145,8 +183,12 @@ r.get('/google/callback', limiter, h(async (req, res) => {
+     }
+   }
+   if (!u.active) return res.redirect('/signin?error=disabled');
+-  await login(req, u.id, true);
+-  res.redirect(u.mobile || u.role === 'admin' ? '/dashboard' : '/profile?complete=1');
++  try { await sendOtp(u); }
++  catch (e) { console.error('OTP mail failed:', e.message); return res.redirect('/signin?error=otp_failed'); }
++  delete req.session.userId;
++  delete req.session.oauthState;
++  req.session.otpUserId = u.id;
++  req.session.save(() => res.redirect('/verify'));
+ }));
+ 
+ export default r;
+diff --git a/server/src/schema.sql b/server/src/schema.sql
+index 5fb060f..ac147ba 100644
+--- a/server/src/schema.sql
++++ b/server/src/schema.sql
+@@ -26,6 +26,14 @@ CREATE TABLE IF NOT EXISTS password_resets (
+   expires_at TIMESTAMPTZ NOT NULL
+ );
+ 
++CREATE TABLE IF NOT EXISTS login_otps (
++  user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
++  code_hash TEXT NOT NULL,
++  expires_at TIMESTAMPTZ NOT NULL,
++  attempts INT NOT NULL DEFAULT 0,
++  sent_at TIMESTAMPTZ NOT NULL DEFAULT now()
++);
++
+ CREATE TABLE IF NOT EXISTS crops (
+   id SERIAL PRIMARY KEY,
+   user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
