@@ -109,6 +109,9 @@ export function alertsFor(daily) {
   return out;
 }
 
+// District spellings the geocoder does not know, mapped to the names it does.
+const PLACE_NAMES = { kanyakumari: 'Kanniyakumari', kanniyakumari: 'Kanniyakumari', nilgiris: 'Udhagamandalam', 'the nilgiris': 'Udhagamandalam', sivagangai: 'Sivaganga', kancheepuram: 'Kanchipuram' };
+
 r.get('/weather', h(async (req, res) => {
   let { lat, lon, place } = req.query;
   let name = 'Your location';
@@ -116,7 +119,7 @@ r.get('/weather', h(async (req, res) => {
     if (!(lat && lon)) {
       const search = String(place || req.user?.district || '').slice(0, 80);
       if (!search) fail(400, 'Enter a town or district');
-      const geo = await getJson(`${env('GEOCODE_URL', 'https://geocoding-api.open-meteo.com/v1/search')}?name=${encodeURIComponent(search)}&count=1&countryCode=IN`, 86400_000);
+      const geo = await getJson(`${env('GEOCODE_URL', 'https://geocoding-api.open-meteo.com/v1/search')}?name=${encodeURIComponent(PLACE_NAMES[search.trim().toLowerCase()] || search.trim())}&count=1&countryCode=IN`, 86400_000);
       const g = geo.results?.[0];
       if (!g) fail(404, `Could not find "${search}"`);
       ({ latitude: lat, longitude: lon } = g);

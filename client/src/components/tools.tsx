@@ -151,8 +151,8 @@ export const TOOLS: Record<string, () => ReactNode> = {
 function HarvestDate() {
   const [crop, setCrop] = useState(Object.keys(DAYS)[0]);
   return (
-    <div>
-      <label className="mb-2 block"><span className="label">Crop (sets a typical duration)</span><select className="input" value={crop} onChange={(e) => setCrop(e.target.value)}>{Object.keys(DAYS).map((c) => <option key={c}>{c}</option>)}</select></label>
+    <div className="space-y-3">
+      <label className="card block"><span className="label">Crop (sets a typical duration)</span><select className="input" value={crop} onChange={(e) => setCrop(e.target.value)}>{Object.keys(DAYS).map((c) => <option key={c}>{c}</option>)}</select></label>
       <Calc key={crop} title="Harvest date estimate" inputs={[['date', 'Sowing date', new Date().toLocaleDateString('en-CA')], ['days', 'Duration (days)', DAYS[crop]]]}
         note="Duration varies with variety and weather."
         run={({ days }, raw) => [['Expected harvest', raw.date ? day(new Date(new Date(raw.date).getTime() + days * 86400000).toISOString()) : '—']]} />
