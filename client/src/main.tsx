@@ -6,6 +6,7 @@ import { AppProvider, useApp } from './lib/app';
 import Layout from './components/Layout';
 import { State } from './components/ui';
 import Home from './pages/Home';
+import Privacy from './pages/Privacy';
 import { SignIn, SignUp, Forgot, Reset, Profile } from './pages/Auth';
 
 // Split the signed-in screens so the first load stays small on slow networks.
@@ -41,6 +42,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/signup" element={<SignUp />} />
               <Route path="/forgot" element={<Forgot />} />
               <Route path="/reset" element={<Reset />} />
+              <Route path="/privacy" element={<Privacy />} />
               <Route path="/modules" element={<AllModules />} />
               <Route path="/m/:slug" element={<ModulePage />} />
               <Route path="/market" element={<Market />} />

@@ -47,7 +47,7 @@ export default function Layout() {
       <footer className="bg-leaf-900 text-leaf-100">
         <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 sm:grid-cols-4">
           <div><p className="font-display text-xl font-bold text-white">🌾 AGRIVERSE</p><p className="mt-2 text-sm">{t('tagline')}</p></div>
-          {[['Farm', [['All tools', '/modules'], ['AI tools', '/ai'], ['Weather', '/m/weather'], ['Schemes', '/m/schemes']]], ['Trade', [['Marketplace', '/market'], ['Auctions', '/m/auction'], ['Market prices', '/m/prices'], ['Community', '/community']]], ['Help', [['Kisan Call Centre: 1800-180-1551', 'tel:18001801551'], ['Contact us', '/#contact'], ['Sign in', '/signin']]]].map(([h, ls]) => (
+          {[['Farm', [['All tools', '/modules'], ['AI tools', '/ai'], ['Weather', '/m/weather'], ['Schemes', '/m/schemes']]], ['Trade', [['Marketplace', '/market'], ['Auctions', '/m/auction'], ['Market prices', '/m/prices'], ['Community', '/community']]], ['Help', [['Kisan Call Centre: 1800-180-1551', 'tel:18001801551'], ['Contact us', '/#contact'], ['Sign in', '/signin'], ['Privacy Policy', '/privacy']]]].map(([h, ls]) => (
             <div key={h as string}><p className="font-semibold text-white">{h as string}</p>{(ls as string[][]).map(([l, to]) => to.startsWith('tel:') ? <a key={to} href={to} className="block py-1 text-sm hover:underline">{l}</a> : <Link key={to} to={to} className="block py-1 text-sm hover:underline">{l}</Link>)}</div>
           ))}
         </div>
