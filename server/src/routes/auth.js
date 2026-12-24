@@ -117,7 +117,7 @@ const redirectUri = () => `${process.env.APP_URL}/api/auth/google/callback`;
 r.get('/google', limiter, (req, res) => {
   if (!googleReady()) return res.redirect('/signin?error=google_not_configured');
   req.session.oauthState = crypto.randomBytes(16).toString('hex');
-  const params = new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID, redirect_uri: redirectUri(), response_type: 'code', scope: 'openid email profile', state: req.session.oauthState });
+  const params = new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID, redirect_uri: redirectUri(), response_type: 'code', scope: 'openid email profile',prompt: 'select_account', state: req.session.oauthState });
   req.session.save(() => res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params}`));
 });
 
