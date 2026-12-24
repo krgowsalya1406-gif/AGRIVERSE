@@ -19,29 +19,40 @@ export const Empty = ({ children, icon: Icon = Inbox }: { children: ReactNode; i
 );
 
 export function State({ loading, error }: { loading?: boolean; error?: string }) {
-  if (error) return <Note tone="error">{error}</Note>;
-  if (loading) return <div role="status" className="space-y-3 py-2"><span className="sr-only">Loading…</span>{[0, 1, 2].map((i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-stone-200/60" />)}</div>;
+  const { tr } = useApp();
+  if (error) return <Note tone="error">{tr(error)}</Note>;
+  if (loading) return <div role="status" className="space-y-3 py-2"><span className="sr-only">{tr('Loading…')}</span>{[0, 1, 2].map((i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-stone-200/60" />)}</div>;
   return null;
 }
 
-export const Page = ({ title, sub, actions, icon: Icon, photo, children }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; icon?: LucideIcon; photo?: PhotoKey; children: ReactNode }) => (
+export const Page = ({ title, sub, actions, icon: Icon, photo, children }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; icon?: LucideIcon; photo?: PhotoKey; children: ReactNode }) => {
+  const { tr } = useApp();
+  const text = (x: ReactNode) => (typeof x === 'string' ? tr(x) : x);
+  return (
   <div className="wrap space-y-6 py-6 sm:py-8">
     <div className={`relative isolate overflow-hidden rounded-3xl ${photo ? 'bg-leaf-900 p-5 text-white sm:p-8' : ''}`}>
       {photo && <><Photo name={photo} className="absolute inset-0 -z-20 h-full w-full" /><div className="absolute inset-0 -z-10 bg-gradient-to-r from-leaf-900/95 via-leaf-900/80 to-leaf-900/35" /></>}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex items-start gap-4">
           {Icon && <span className={`icon-tile !size-12 max-sm:hidden ${photo ? '!bg-sprout !text-leaf-900' : ''}`}><Icon size={24} aria-hidden /></span>}
-          <div><h1 className={`text-2xl font-bold sm:text-3xl ${photo ? 'text-white' : 'text-leaf-900'}`}>{title}</h1>{sub && <p className={`mt-1.5 max-w-2xl ${photo ? 'text-leaf-100' : 'text-stone-600'}`}>{sub}</p>}</div>
+          <div><h1 className={`text-2xl font-bold sm:text-3xl ${photo ? 'text-white' : 'text-leaf-900'}`}>{text(title)}</h1>{sub && <p className={`mt-1.5 max-w-2xl ${photo ? 'text-leaf-100' : 'text-stone-600'}`}>{text(sub)}</p>}</div>
         </div>
         {actions}
       </div>
     </div>
     {children}
   </div>
-);
+  );
+};
 
 export function NeedSignIn({ what = 'use this' }: { what?: string }) {
-  return <Note><Link to="/signin" className="font-semibold underline">Sign in</Link> or <Link to="/signup" className="font-semibold underline">create a free account</Link> to {what}.</Note>;
+  const { tr, lang } = useApp();
+  const signIn = <Link to="/signin" className="font-semibold underline">{tr('Sign in')}</Link>;
+  const signUp = <Link to="/signup" className="font-semibold underline">{tr('create a free account')}</Link>;
+  // Tamil puts the purpose first.
+  return lang === 'ta'
+    ? <Note>{tr(what)}, {signIn} {tr('or')} {signUp}.</Note>
+    : <Note>{signIn} or {signUp} to {what}.</Note>;
 }
 
 export function Photo({ name, className = '', eager }: { name: PhotoKey; className?: string; eager?: boolean }) {
@@ -56,6 +67,7 @@ export type Field = { name: string; label: string; type?: string; options?: (str
 
 // One form component used everywhere: collects values, shows server errors, resets on success.
 export function Form({ fields, submit, onSubmit, children, reset = true }: { fields: Field[]; submit: string; reset?: boolean; children?: ReactNode; onSubmit: (values: Record<string, string>, form: FormData) => Promise<unknown> }) {
+  const { tr } = useApp();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   async function handle(e: FormEvent<HTMLFormElement>) {
@@ -77,21 +89,21 @@ export function Form({ fields, submit, onSubmit, children, reset = true }: { fie
         const common = { name: f.name, required: f.required, defaultValue: f.value ?? '', className: 'input' };
         return (
           <label key={f.name} className={f.wide || f.type === 'textarea' ? 'sm:col-span-2' : ''}>
-            <span className="label">{f.label}{f.required && ' *'}</span>
+            <span className="label">{tr(f.label)}{f.required && ' *'}</span>
             {f.options ? (
               <select {...common} defaultValue={f.value ?? (Array.isArray(f.options[0]) ? f.options[0][0] : f.options[0])}>
-                {f.options.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return <option key={v} value={v}>{l}</option>; })}
+                {f.options.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return <option key={v} value={v}>{tr(l)}</option>; })}
               </select>
             ) : f.type === 'textarea' ? <textarea {...common} rows={3} />
               : f.type === 'file' ? <input name={f.name} type="file" required={f.required} accept="image/jpeg,image/png,image/webp" className="input" />
               : <input {...common} type={f.type || 'text'} step={f.type === 'number' ? 'any' : undefined} />}
-            {f.hint && <span className="mt-1 block text-xs text-stone-500">{f.hint}</span>}
+            {f.hint && <span className="mt-1 block text-xs text-stone-500">{tr(f.hint)}</span>}
           </label>
         );
       })}
       {children}
-      {msg && <div className="sm:col-span-2"><Note tone={msg.tone}>{msg.text}</Note></div>}
-      <div className="sm:col-span-2"><button className="btn" disabled={busy}>{busy ? 'Please wait…' : submit}</button></div>
+      {msg && <div className="sm:col-span-2"><Note tone={msg.tone}>{tr(msg.text)}</Note></div>}
+      <div className="sm:col-span-2"><button className="btn" disabled={busy}>{tr(busy ? 'Please wait…' : submit)}</button></div>
     </form>
   );
 }

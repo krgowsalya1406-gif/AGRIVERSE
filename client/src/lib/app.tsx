@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api } from './api';
+import { TA } from './ta';
 import { translate, type Key, type Lang } from './i18n';
 
 export type User = { id: number; name: string; email: string; mobile?: string; role: 'farmer' | 'buyer' | 'provider' | 'admin'; state?: string; district?: string; village?: string; language: Lang; expert?: boolean };
@@ -12,7 +13,7 @@ const store = {
 
 type Ctx = {
   user: User | null; setUser: (u: User | null) => void; ready: boolean; status: Status | null;
-  lang: Lang; setLang: (l: Lang) => void; t: (k: Key) => string;
+  lang: Lang; setLang: (l: Lang) => void; t: (k: Key) => string; tr: (text: string) => string;
   lowData: boolean; setLowData: (v: boolean) => void;
 };
 const C = createContext<Ctx>(null!);
@@ -34,5 +35,5 @@ export function AppProvider({ children }: { children: ReactNode }) {
     api('/status').then(setStatus).catch(() => {});
   }, [setUser]);
 
-  return <C.Provider value={{ user, setUser, ready, status, lang, setLang, t: (k) => translate(lang, k), lowData, setLowData }}>{children}</C.Provider>;
+  return <C.Provider value={{ user, setUser, ready, status, lang, setLang, t: (k) => translate(lang, k), tr: (s) => (lang === 'ta' && Object.hasOwn(TA, s) ? TA[s] : s), lowData, setLowData }}>{children}</C.Provider>;
 }
