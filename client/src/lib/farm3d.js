@@ -1,7 +1,7 @@
 // A small hand-written 3D farm on a 2D canvas: no libraries, so it stays light on phones.
 export function farm3d(canvas, { still = false } = {}) {
   const ctx = canvas.getContext('2d');
-  let w = 0, h = 0, yaw = 0.75, drag = null, stage = 0, raf = 0, seen = true, start = null;
+  let w = 0, h = 0, yaw = 0.45, drag = null, stage = 0, raf = 0, seen = true, start = null;
 
   const size = () => {
     const d = Math.min(window.devicePixelRatio || 1, 2);
@@ -24,44 +24,98 @@ export function farm3d(canvas, { still = false } = {}) {
     ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = fill; ctx.stroke();
   };
 
-  // A box of size [sx,sy,sz] centred on (x,y,z), optionally swung about its top by `a` (for legs).
-  const FACES = [[[0, 1, 3, 2], 0.72], [[4, 6, 7, 5], 0.72], [[0, 4, 5, 1], 0.55], [[2, 3, 7, 6], 1.08], [[0, 2, 6, 4], 0.86], [[1, 5, 7, 3], 0.86]];
-  let faces = [];
-  const box = (x, y, z, sx, sy, sz, color, a = 0) => {
-    const v = [];
-    for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1]) {
-      const dx = i * sx / 2, dy = j * sy / 2 - sy / 2;
-      v.push(project([x + dx * Math.cos(a) - dy * Math.sin(a), y + sy / 2 + dx * Math.sin(a) + dy * Math.cos(a), z + k * sz / 2]));
-    }
-    for (const [ids, light] of FACES) {
-      const p = ids.map((n) => v[n]);
-      faces.push({ p, fill: shade(color, light), depth: p.reduce((s, q) => s + q[2], 0) / 4 });
-    }
+  // Rounded, lit shapes. Each is queued with its depth and painted far to near.
+  let items = [];
+  const scale = (tz) => Math.min(w * 1.65, h * 1.9) / (tz + cam.dist);
+  // A tapered capsule from a (radius ra) to b (radius rb): muscle, leg, horn or torso.
+  const limb = (a, b, ra, rb, color, bias = 0) => {
+    const p = project(a), q = project(b), r1 = ra * scale(p[2]), r2 = rb * scale(q[2]);
+    items.push({ depth: (p[2] + q[2]) / 2 + bias, draw: () => {
+      const dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+      ctx.beginPath();
+      if (len <= Math.abs(r1 - r2)) ctx.arc(...(r1 > r2 ? [p[0], p[1], r1] : [q[0], q[1], r2]), 0, 7);
+      else {
+        const off = Math.acos((r1 - r2) / len);
+        ctx.arc(p[0], p[1], r1, ang + off, ang - off + Math.PI * 2);
+        ctx.arc(q[0], q[1], r2, ang - off, ang + off);
+      }
+      // Light comes from above: shade across the shape, bright on its upper side.
+      let nx = len ? -dy / len : 0, ny = len ? dx / len : 1;
+      if (ny < 0 || len < r1) { nx = -nx; ny = -ny; }
+      if (len < Math.max(r1, r2)) { nx = 0; ny = 1; }
+      const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, r = Math.max(r1, r2);
+      const g = ctx.createLinearGradient(mx - nx * r, my - ny * r, mx + nx * r, my + ny * r);
+      g.addColorStop(0, shade(color, 1.1)); g.addColorStop(0.45, color); g.addColorStop(1, shade(color, 0.6));
+      ctx.fillStyle = g; ctx.fill();
+    } });
+  };
+  const ball = (c, r, color, bias) => limb(c, c, r, r, color, bias);
+  const shadow = (x, z, rx, rz) => {
+    const pts = Array.from({ length: 16 }, (_, i) => project([x + Math.cos(i / 16 * 6.283) * rx, 0.02, z + Math.sin(i / 16 * 6.283) * rz]));
+    poly(pts, 'rgba(30,15,5,0.25)');
   };
 
-  const cow = (z, t, coat) => {
-    const bob = Math.abs(Math.sin(t * 3)) * 0.05, step = Math.sin(t * 3) * 0.38;
-    for (const [lx, lz, sign] of [[0.55, -0.22, 1], [0.55, 0.22, -1], [-0.55, -0.22, -1], [-0.55, 0.22, 1]]) box(1.6 + lx, 0.45, z + lz, 0.2, 0.9, 0.2, coat[1], step * sign);
-    box(1.6, 1.25 + bob, z, 1.7, 0.75, 0.72, coat[0]);
-    box(1.25, 1.75 + bob, z, 0.45, 0.28, 0.5, coat[0]);           // hump
-    box(2.6, 1.55 + bob, z, 0.55, 0.55, 0.46, coat[0]);           // head
-    box(2.94, 1.42 + bob, z, 0.2, 0.3, 0.34, '#4a3b32');          // muzzle
+  // A two-part leg: the foot lifts and swings forward, and the joint bends.
+  const leg = (hx, hy, z, phase, bend, upper, lower, radius, color, hoof) => {
+    const lift = Math.max(0, Math.cos(phase));
+    const foot = [hx + Math.sin(phase) * 0.32, 0.08 + lift * 0.18, z];
+    const dx = foot[0] - hx, dy = foot[1] - hy, d = Math.min(Math.hypot(dx, dy), upper + lower - 0.001);
+    const k = Math.atan2(dy, dx) + bend * Math.acos((upper * upper + d * d - lower * lower) / (2 * upper * d));
+    const knee = [hx + Math.cos(k) * upper, hy + Math.sin(k) * upper, z];
+    limb([hx, hy, z], knee, radius * 1.7, radius, color);
+    limb(knee, foot, radius, radius * 0.7, color);
+    ball([foot[0] + 0.03, foot[1], z], radius * 0.95, hoof, -0.02);
+  };
+
+  const cow = (z, t, coat, dark) => {
+    const g = t * 3.2, y = Math.abs(Math.sin(g)) * 0.035, nod = Math.sin(g * 2) * 0.05;
+    shadow(1.65, z, 1.35, 0.42);
+    leg(2.15, 1.05 + y, z - 0.24, g, -1, 0.55, 0.55, 0.09, dark, '#2a201a');
+    leg(2.15, 1.05 + y, z + 0.24, g + Math.PI, -1, 0.55, 0.55, 0.09, coat, '#2a201a');
+    leg(0.95, 1.1 + y, z - 0.25, g + Math.PI * 1.5, 1, 0.58, 0.58, 0.1, dark, '#2a201a');
+    leg(0.95, 1.1 + y, z + 0.25, g + Math.PI * 0.5, 1, 0.58, 0.58, 0.1, coat, '#2a201a');
+    limb([0.95, 1.3 + y, z], [2.05, 1.3 + y, z], 0.42, 0.47, coat);             // barrel
+    ball([1.0, 1.38 + y, z], 0.39, coat);                                        // rump
+    ball([1.92, 1.7 + y, z], 0.27, coat, -0.03);                                 // zebu hump
+    limb([2.2, 1.45 + y, z], [2.68, 1.78 + y + nod, z], 0.3, 0.18, coat, -0.04); // neck
+    limb([2.3, 1.2 + y, z], [2.6, 1.55 + y + nod, z], 0.16, 0.08, dark);         // dewlap
+    limb([2.68, 1.82 + y + nod, z], [3.08, 1.5 + y + nod, z], 0.2, 0.12, coat, -0.08); // head
+    ball([3.11, 1.47 + y + nod, z], 0.115, '#5a4a42', -0.1);
     for (const side of [-1, 1]) {
-      box(2.55, 2.0 + bob, z + side * 0.2, 0.09, 0.45, 0.09, '#d98c2b'); // painted horns
-      box(2.45, 1.66 + bob, z + side * 0.32, 0.14, 0.12, 0.22, coat[1]);
+      const hz = z + side * 0.13;
+      limb([2.68, 1.98 + y + nod, hz], [2.63, 2.25 + y + nod, hz + side * 0.13], 0.06, 0.04, '#cdbfa0', -0.1);
+      limb([2.63, 2.25 + y + nod, hz + side * 0.13], [2.74, 2.48 + y + nod, hz + side * 0.09], 0.04, 0.012, '#8d7b5e', -0.11);
+      limb([2.62, 1.84 + y + nod, hz], [2.48, 1.74 + y + nod, z + side * 0.42], 0.08, 0.025, dark, -0.09);
+      ball([2.86, 1.79 + y + nod, z + side * 0.17], 0.033, '#140d0a', -0.25);
     }
-    box(0.66, 1.0 + bob, z, 0.08, 0.85, 0.08, coat[1], Math.sin(t * 2) * 0.25); // tail
+    const sway = Math.sin(t * 2.2) * 0.18;
+    limb([0.68, 1.55 + y, z], [0.45, 1.0 + y, z + sway * 0.5], 0.065, 0.035, dark);
+    limb([0.45, 1.0 + y, z + sway * 0.5], [0.45, 0.55, z + sway], 0.035, 0.03, dark);
+    limb([0.45, 0.62, z + sway], [0.44, 0.35, z + sway], 0.08, 0.02, '#3a2a20');
   };
 
   const farmer = (t) => {
-    const step = Math.sin(t * 3) * 0.4;
-    box(-2.15, 0.45, -0.14, 0.2, 0.9, 0.18, '#7a4a2b', step);
-    box(-2.15, 0.45, 0.14, 0.2, 0.9, 0.18, '#7a4a2b', -step);
-    box(-2.15, 0.92, 0, 0.4, 0.3, 0.52, '#f2efe4');               // veshti
-    box(-2.1, 1.38, 0, 0.36, 0.68, 0.5, '#2f7fc1');
-    box(-2.05, 1.9, 0, 0.32, 0.34, 0.32, '#8a5632');
-    box(-2.05, 2.14, 0, 0.44, 0.18, 0.44, '#e0483b');             // head cloth
-    for (const side of [-1, 1]) box(-1.82, 1.3, side * 0.3, 0.13, 0.66, 0.13, '#8a5632', 1.0);
+    const g = t * 3.2, y = Math.abs(Math.sin(g)) * 0.03, skin = '#8d5a3b';
+    shadow(-2.1, 0, 0.55, 0.38);
+    for (const side of [-1, 1]) leg(-2.2, 1.12 + y, side * 0.17, g + (side > 0 ? 0 : Math.PI), 1, 0.55, 0.55, 0.075, skin, '#4a3022');
+    limb([-2.2, 1.18 + y, 0], [-2.2, 0.78 + y, 0], 0.23, 0.26, '#eeeade', -0.05); // veshti
+    limb([-2.18, 1.22 + y, 0], [-2.02, 1.82 + y, 0], 0.22, 0.27, '#3f79a8', -0.08); // shirt
+    limb([-1.99, 1.95 + y, 0], [-1.97, 2.05 + y, 0], 0.08, 0.08, skin, -0.09);
+    ball([-1.94, 2.2 + y, 0], 0.18, skin, -0.12);
+    ball([-1.99, 2.26 + y, 0], 0.17, '#1c1410', -0.11);
+    limb([-2.07, 2.33 + y, 0], [-1.84, 2.36 + y, 0], 0.13, 0.12, '#d9d4c5', -0.16); // head towel
+    for (const side of [-1, 1]) {
+      const elbow = [-1.82, 1.42 + y, side * 0.36];
+      limb([-2.02, 1.78 + y, side * 0.25], elbow, 0.11, 0.07, '#3f79a8', -0.1);
+      limb(elbow, [-1.55, 1.22 + y, side * 0.07], 0.07, 0.048, skin, -0.1);
+    }
+  };
+
+  const tree = (x, y, r) => {
+    ctx.fillStyle = '#5b4027'; ctx.fillRect(x - r * 0.08, y - r * 0.9, r * 0.16, r * 0.9);
+    for (const [dx, dy, k, c] of [[-0.5, -1, 0.55, '#3f6b32'], [0.45, -1.05, 0.6, '#47763a'], [0, -1.45, 0.7, '#568a44'], [-0.1, -1, 0.6, '#40702f']]) {
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + dx * r, y + dy * r, k * r, 0, 7); ctx.fill();
+    }
   };
 
   const frame = (now) => {
@@ -75,31 +129,47 @@ export function farm3d(canvas, { still = false } = {}) {
     const sky = ctx.createLinearGradient(0, 0, 0, h);
     const [top, low] = [['#7fc4ee', '#fde9bd'], ['#5fb0ea', '#dff2ff'], ['#f2a65a', '#ffe7b0']][stage];
     sky.addColorStop(0, top); sky.addColorStop(0.7, low); ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ffd45c'; ctx.beginPath(); ctx.arc(w * 0.82, h * 0.16, Math.min(w, h) * 0.06, 0, 7); ctx.fill();
+    const sun = ctx.createRadialGradient(w * 0.82, h * 0.14, 2, w * 0.82, h * 0.14, w * 0.25);
+    sun.addColorStop(0, 'rgba(255,250,220,1)'); sun.addColorStop(0.12, 'rgba(255,232,150,0.9)'); sun.addColorStop(1, 'rgba(255,220,140,0)');
+    ctx.fillStyle = sun; ctx.fillRect(0, 0, w, h);
+    const horizon = h * 0.34;
+    ctx.fillStyle = '#8fa9a0'; ctx.beginPath(); ctx.moveTo(0, horizon);
+    for (let x = 0; x <= w + 20; x += 20) ctx.lineTo(x, horizon - h * 0.04 - Math.sin(x / 90 + yaw) * h * 0.025);
+    ctx.lineTo(w, horizon); ctx.fill();
+    const land = ctx.createLinearGradient(0, horizon, 0, h);
+    land.addColorStop(0, '#7f9a55'); land.addColorStop(1, '#4f6b2c');
+    ctx.fillStyle = land; ctx.fillRect(0, horizon, w, h - horizon);
+    for (let i = 0; i < 16; i++) tree(((i * 97 + yaw * 120) % (w + 120) + w + 120) % (w + 120) - 60, horizon + 6 + (i % 3) * 3, h * (0.018 + (i % 4) * 0.006));
 
-    const soil = ['#8a5a35', '#7c5233', '#a9813f'][stage];
-    poly([[-9, 0, -7], [9, 0, -7], [9, 0, 7], [-9, 0, 7]].map(project), soil);
-    for (let z = -6; z <= 6; z += 1.2) poly([[-9, 0.01, z], [9, 0.01, z], [9, 0.01, z + 0.45], [-9, 0.01, z + 0.45]].map(project), shade(soil, 0.78));
+    const soil = ['#7d4f30', '#6f482d', '#94723c'][stage];
+    poly([[-9, 0, -6], [9, 0, -6], [9, 0, 6], [-9, 0, 6]].map(project), soil);
+    for (let z = -5.8; z <= 5.4; z += 0.8) {
+      poly([[-9, 0.01, z], [9, 0.01, z], [9, 0.01, z + 0.32], [-9, 0.01, z + 0.32]].map(project), shade(soil, 0.74));
+      poly([[-9, 0.01, z + 0.32], [9, 0.01, z + 0.32], [9, 0.01, z + 0.42], [-9, 0.01, z + 0.42]].map(project), shade(soil, 1.14));
+    }
 
-    faces = [];
-    const flow = (t * 0.9) % 1.5; // the field slides back as the team walks
-    for (let x = -8; x < 8; x += 1.5) for (const z of [-4.8, -3, 3, 4.8]) {
-      const px = x + 1.5 - flow;
-      if (stage === 0) box(px, 0.1, z, 0.35, 0.2, 0.35, '#6e4628');
-      else {
-        const tall = stage === 1 ? 0.65 : 1.05, sway = Math.sin(t * 2 + x + z) * 0.08;
-        box(px, tall / 2, z, 0.14, tall, 0.14, stage === 1 ? '#3f9b3a' : '#c99a2e', sway);
-        box(px - sway * tall, tall + 0.08, z, 0.38, 0.22, 0.38, stage === 1 ? '#62bd4b' : '#f0c34a');
+    items = [];
+    const flow = (t * 0.55) % 1; // the field slides back as the team walks
+    for (let i = 0; i < 520; i++) { // clods of earth
+      const x = ((i * 7.31 - flow) % 17 + 17) % 17 - 8.5, z = (i * 3.77) % 11.6 - 5.8;
+      ball([x, 0.02, z], 0.025 + (i % 5) * 0.009, ['#6b4128', '#85583a', '#9a6a45', '#5c3822'][i % 4], 4);
+    }
+    if (stage) for (let x = -8; x < 8; x += 1) for (const z of [-4.6, -3.4, -2.2, 2.2, 3.4, 4.6]) {
+      const px = x + 1 - flow, tall = stage === 1 ? 0.5 : 0.95, sway = Math.sin(t * 1.8 + x * 2 + z) * 0.07;
+      for (const k of [-2, -1, 0, 1, 2]) {
+        const tip = [px + k * 0.11 + sway, tall - Math.abs(k) * 0.08, z + (k % 2) * 0.1];
+        limb([px, 0, z], tip, 0.028, 0.006, stage === 1 ? '#4c9a36' : '#b8902f');
+        if (stage === 2 && Math.abs(k) < 2) limb(tip, [tip[0] + 0.08 + sway, tip[1] - 0.14, tip[2]], 0.055, 0.025, '#e0b446', -0.01);
       }
     }
-    cow(-0.62, t, ['#f4f0e6', '#cfc6b4']);
-    cow(0.62, t + 0.5, ['#b9774a', '#8c5432']);
-    box(2.2, 1.78, 0, 0.18, 0.16, 1.9, '#5b3a1e');                // yoke
-    box(0.3, 1.0, 0, 3.6, 0.1, 0.1, '#5b3a1e', 0.23);             // plough beam
-    box(-1.5, 0.75, 0, 0.14, 1.1, 0.14, '#5b3a1e', 0.3);          // handle
-    box(-1.35, 0.14, 0, 0.6, 0.18, 0.2, '#4b4b4b', -0.25);        // blade
+    cow(-0.62, t, '#e8e2d5', '#bdb3a3');
+    cow(0.62, t + 0.45, '#9c603a', '#73442a');
+    limb([2.3, 1.82, -1.0], [2.3, 1.82, 1.0], 0.075, 0.075, '#6b4524', -0.2);   // yoke
+    limb([2.3, 1.76, 0], [-0.9, 0.55, 0], 0.06, 0.07, '#6b4524');               // plough beam
+    limb([-0.9, 0.55, 0], [-1.55, 1.24, 0], 0.055, 0.045, '#7a5230');           // handle
+    limb([-0.85, 0.6, 0], [-0.55, 0.06, 0], 0.11, 0.025, '#4d4f52');            // blade
     farmer(t);
-    faces.sort((m, n) => n.depth - m.depth).forEach((f) => poly(f.p, f.fill));
+    items.sort((m, n) => n.depth - m.depth).forEach((i) => i.draw());
 
     if (intro < 1) { // opening title
       ctx.save(); ctx.globalAlpha = Math.min(1, (1 - intro) * 6);
