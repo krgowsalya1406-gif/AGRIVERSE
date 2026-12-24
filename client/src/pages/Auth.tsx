@@ -40,7 +40,7 @@ const Shell = ({ title, children }: { title: string; children: React.ReactNode }
   </div>
 );
 
-function GoogleButton() {
+export function GoogleButton() {
   const { status } = useApp();
   if (!status) return null;
   return status.google

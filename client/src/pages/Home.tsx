@@ -4,6 +4,7 @@ import { farm3d } from '../lib/farm3d.js';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
 import { Form } from '../components/ui';
+import { GoogleButton } from './Auth';
 
 const STAGES = [['Ploughing', 'உழவு'], ['Growing', 'வளர்ப்பு'], ['Harvest', 'அறுவடை']];
 const STAGE_MS = [0, 5000, 10_000];
@@ -46,6 +47,8 @@ export default function Home() {
           const r = await api('/auth/login', 'POST', { email: v.email, password: v.password });
           setUser(r.user);
         }} />
+        <div className="my-4 text-center text-sm text-stone-400">or</div>
+        <GoogleButton />
         <p className="mt-4 text-center">New here? <Link to="/signup" className="font-semibold text-leaf-700 underline">Create an account</Link></p>
         <p className="mt-2 text-center text-sm"><Link to="/forgot" className="text-leaf-700 underline">Forgot password?</Link></p>
       </dialog>
