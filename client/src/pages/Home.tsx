@@ -7,6 +7,7 @@ import { useLoad } from '../lib/useLoad';
 import { MODULES, moduleName } from '../data/modules';
 import { PHOTOS, type PhotoKey } from '../data/photos';
 import { Form, Photo } from '../components/ui';
+import { Farm3D } from '../components/Farm3D';
 import { AI_ICONS, MODULE_ICONS } from '../components/icons';
 import { ProductCard } from './Market';
 import { AI_TOOLS } from './AI';
@@ -78,6 +79,7 @@ export default function Home() {
 
   return (
     <>
+      <Farm3D />
       <div className="relative isolate overflow-hidden bg-leaf-900 text-white">
         <Photo name="hero" eager className="absolute inset-0 -z-20 h-full w-full" />
         <div className="absolute inset-0 -z-10 bg-leaf-900/70 sm:bg-transparent sm:bg-gradient-to-r sm:from-leaf-900/95 sm:via-leaf-900/70 sm:to-leaf-900/10" />
