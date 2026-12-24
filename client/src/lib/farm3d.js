@@ -94,21 +94,48 @@ export function farm3d(canvas, { still = false } = {}) {
     limb([0.45, 0.62, z + sway], [0.44, 0.35, z + sway], 0.08, 0.02, '#3a2a20');
   };
 
+  // A flat piece of cloth: smoother than capsules for a veshti's straight folds and border.
+  const cloth = (points, color, bias = 0) => {
+    const p = points.map(project);
+    items.push({ depth: p.reduce((s, q) => s + q[2], 0) / p.length + bias, draw: () => {
+      const xs = p.map((q) => q[0]), lo = Math.min(...xs), hi = Math.max(...xs);
+      const g = ctx.createLinearGradient(lo, 0, hi, 0);
+      [0.78, 1.02, 0.88, 1.05, 0.82].forEach((k, i) => g.addColorStop(i / 4, shade(color, k))); // folds
+      poly(p, g);
+    } });
+  };
+
   const farmer = (t) => {
-    const g = t * 3.2, y = Math.abs(Math.sin(g)) * 0.03, skin = '#8d5a3b';
+    const g = t * 3.2, y = Math.abs(Math.sin(g)) * 0.03, skin = '#8d5a3b', swing = Math.sin(g) * 0.12;
     shadow(-2.1, 0, 0.55, 0.38);
-    for (const side of [-1, 1]) leg(-2.2, 1.12 + y, side * 0.17, g + (side > 0 ? 0 : Math.PI), 1, 0.55, 0.55, 0.075, skin, '#4a3022');
-    limb([-2.2, 1.18 + y, 0], [-2.2, 0.78 + y, 0], 0.23, 0.26, '#eeeade', -0.05); // veshti
-    limb([-2.18, 1.22 + y, 0], [-2.02, 1.82 + y, 0], 0.22, 0.27, '#3f79a8', -0.08); // shirt
-    limb([-1.99, 1.95 + y, 0], [-1.97, 2.05 + y, 0], 0.08, 0.08, skin, -0.09);
-    ball([-1.94, 2.2 + y, 0], 0.18, skin, -0.12);
-    ball([-1.99, 2.26 + y, 0], 0.17, '#1c1410', -0.11);
-    limb([-2.07, 2.33 + y, 0], [-1.84, 2.36 + y, 0], 0.13, 0.12, '#d9d4c5', -0.16); // head towel
+    for (const side of [-1, 1]) leg(-2.2, 1.12 + y, side * 0.13, g + (side > 0 ? 0 : Math.PI), 1, 0.55, 0.55, 0.075, skin, '#4a3022');
+    // White veshti tied at the waist, knee length, with a green and gold border.
+    const waist = 1.3 + y, hem = 0.55 + y, L = -2.2, a = L - 0.3 - swing, b = L + 0.32 + swing;
+    for (const side of [-1, 1]) {
+      cloth([[L - 0.19, waist, side * 0.24], [L + 0.19, waist, side * 0.24], [b, hem, side * 0.3], [a, hem, side * 0.3]], '#f3efe2', -0.3);
+      cloth([[a + 0.01, hem + 0.1, side * 0.305], [b - 0.01, hem + 0.1, side * 0.305], [b, hem + 0.03, side * 0.31], [a, hem + 0.03, side * 0.31]], '#1f7a4a', -0.45);
+      cloth([[a, hem + 0.03, side * 0.31], [b, hem + 0.03, side * 0.31], [b, hem, side * 0.31], [a, hem, side * 0.31]], '#d9a62e', -0.46);
+    }
+    cloth([[L - 0.19, waist, -0.24], [L - 0.19, waist, 0.24], [a, hem, 0.3], [a, hem, -0.3]], '#e9e4d6', -0.28);
+    cloth([[L + 0.19, waist, -0.24], [L + 0.19, waist, 0.24], [b, hem, 0.3], [b, hem, -0.3]], '#f7f3e8', -0.28);
+    limb([-2.2, waist - 0.02, -0.1], [-2.2, waist - 0.02, 0.1], 0.2, 0.2, '#e4dfce', -0.36); // waist knot
+    limb([-2.17, 1.38 + y, 0], [-2.03, 1.8 + y, 0], 0.2, 0.26, '#c9893f', -0.42);          // ochre shirt
+    limb([-1.99, 1.95 + y, 0], [-1.97, 2.05 + y, 0], 0.08, 0.08, skin, -0.44);
+    ball([-1.94, 2.2 + y, 0], 0.18, skin, -0.47);
+    ball([-2.0, 2.24 + y, 0], 0.17, '#1c1410', -0.46);
+    limb([-1.86, 2.13 + y, -0.07], [-1.86, 2.13 + y, 0.07], 0.035, 0.035, '#22140e', -0.62); // moustache
+    // Red turban: a wrapped band, a crown and a loose tail.
+    limb([-2.1, 2.34 + y, 0], [-1.84, 2.37 + y, 0], 0.12, 0.11, '#c8362c', -0.66);
+    ball([-1.99, 2.45 + y, 0], 0.12, '#d9443a', -0.65);
+    limb([-2.12, 2.34 + y, 0], [-2.3, 2.1 + y + swing * 0.3, 0], 0.07, 0.03, '#b32f27', -0.5);
     for (const side of [-1, 1]) {
       const elbow = [-1.82, 1.42 + y, side * 0.36];
-      limb([-2.02, 1.78 + y, side * 0.25], elbow, 0.11, 0.07, '#3f79a8', -0.1);
-      limb(elbow, [-1.55, 1.22 + y, side * 0.07], 0.07, 0.048, skin, -0.1);
+      limb([-2.02, 1.78 + y, side * 0.25], elbow, 0.11, 0.075, '#c9893f', -0.5);
+      limb(elbow, [-1.55, 1.22 + y, side * 0.07], 0.065, 0.048, skin, -0.5);
     }
+    // Green cotton thundu: round the neck, both ends hanging down the chest.
+    limb([-2.07, 1.93 + y, -0.14], [-2.07, 1.93 + y, 0.14], 0.055, 0.055, '#2f8f5b', -0.6);
+    for (const side of [-1, 1]) limb([-1.98, 1.9 + y, side * 0.14], [-1.86, 1.47 + y, side * 0.13], 0.05, 0.055, '#2f8f5b', -0.62);
   };
 
   const tree = (x, y, r) => {
