@@ -6,10 +6,10 @@ import { useApp } from '../lib/app';
 import { Form } from '../components/ui';
 
 const STAGES = [['Ploughing', 'உழவு'], ['Growing', 'வளர்ப்பு'], ['Harvest', 'அறுவடை']];
-const STAGE_MS = [0, 3300, 6600];
-const INTRO_MS = 10_000;
+const STAGE_MS = [0, 5000, 10000];
+const INTRO_MS = 15_000;
 
-// Full-screen 3D farm for ten seconds, then a sign-in pop-up (or the dashboard if already signed in).
+// Full-screen 3D farm for fifteen seconds, then a sign-in pop-up (or the dashboard if already signed in).
 export default function Home() {
   const { user, ready, setUser, lang, lowData, t } = useApp();
   const nav = useNavigate();
@@ -36,7 +36,6 @@ export default function Home() {
     <main className="fixed inset-0">
       <canvas ref={canvas} role="img" aria-label="A farmer ploughing a field with two bullocks" className="block h-full w-full cursor-grab" />
       <p className="pointer-events-none absolute inset-x-0 bottom-6 mx-auto w-fit rounded-full bg-leaf-900/85 px-5 py-2 font-bold text-white">{STAGES[stage][lang === 'ta' ? 1 : 0]}</p>
-      {!done && <button onClick={() => setDone(true)} className="btn-light btn-sm absolute top-4 right-4">Skip</button>}
 
       <dialog ref={dialog} onCancel={(e) => e.preventDefault()} className="m-auto w-[min(26rem,92vw)] rounded-3xl p-6 shadow-lift backdrop:bg-leaf-900/50">
         <h1 className="mb-4 text-2xl font-bold text-leaf-900">{t('signin')} · AGRIVERSE</h1>
