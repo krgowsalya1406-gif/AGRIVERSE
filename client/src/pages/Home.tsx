@@ -6,7 +6,7 @@ import { useApp } from '../lib/app';
 import { Form } from '../components/ui';
 
 const STAGES = [['Ploughing', 'உழவு'], ['Growing', 'வளர்ப்பு'], ['Harvest', 'அறுவடை']];
-const STAGE_MS = [0, 5000, 10000];
+const STAGE_MS = [0, 5000, 10_000];
 const INTRO_MS = 15_000;
 
 // Full-screen 3D farm for fifteen seconds, then a sign-in pop-up (or the dashboard if already signed in).
