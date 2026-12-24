@@ -28,8 +28,8 @@ export default function Layout() {
     ['/orders', 'orders', ReceiptText], ['/bookings', 'bookings', CalendarCheck], ['/community', 'community', Users], ['/m/schemes', 'schemes', Building2], ['/profile', 'profile', UserRound],
     ...(user?.role === 'admin' ? [['/admin', 'admin', ShieldCheck] as Item] : [])];
   const siteLinks: [string, Key][] = user
-    ? [['/', 'home'], ['/dashboard', 'dashboard'], ['/modules', 'modules'], ['/market', 'marketplace'], ['/community', 'community']]
-    : [['/', 'home'], ['/#about', 'about'], ['/#services', 'services'], ['/#features', 'features'], ['/market', 'marketplace'], ['/#contact', 'contact']];
+    ? [['/dashboard', 'dashboard'], ['/modules', 'modules'], ['/market', 'marketplace'], ['/community', 'community']]
+    : [['/modules', 'modules'], ['/market', 'marketplace'], ['/community', 'community']];
 
   const speakNav = () => {
     setVoice('Listening…');
@@ -84,7 +84,7 @@ export default function Layout() {
   const footerCols: [string, [string, string][]][] = [
     ['Farm', [['All tools', '/modules'], ['AI tools', '/ai'], ['Weather', '/m/weather'], ['Schemes', '/m/schemes']]],
     ['Trade', [['Marketplace', '/market'], ['Auctions', '/m/auction'], ['Market prices', '/m/prices'], ['Community', '/community']]],
-    ['Help', [['Contact us', '/#contact'], user ? ['My profile', '/profile'] : ['Sign in', '/signin'], ['Privacy Policy', '/privacy']]],
+    ['Help', [user ? ['My profile', '/profile'] : ['Sign in', '/signin'], ['Privacy Policy', '/privacy']]],
   ];
   return (
     <div className="flex min-h-screen flex-col">

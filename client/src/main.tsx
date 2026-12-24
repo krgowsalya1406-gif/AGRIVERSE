@@ -36,8 +36,8 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <Suspense fallback={<State loading />}>
           <Routes>
+            <Route path="/" element={<Home />} />
             <Route element={<Layout />}>
-              <Route path="/" element={<Home />} />
               <Route path="/signin" element={<SignIn />} />
               <Route path="/signup" element={<SignUp />} />
               <Route path="/forgot" element={<Forgot />} />

@@ -1,3 +1,4 @@
+import { PHOTOS } from '../data/photos';
 // Keep this in step with the code: what is stored (schema.sql), who can see it, and which outside services receive data.
 const SECTIONS: [string, string[]][] = [
   ['What we store', [
@@ -34,6 +35,7 @@ export default function Privacy() {
         <section key={title}><h2 className="text-lg font-semibold">{title}</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-stone-700">{items.map((x) => <li key={x}>{x}</li>)}</ul></section>
       ))}
+      <p className="text-xs text-stone-500">Photos from Wikimedia Commons (CC BY / CC BY-SA), cropped: {Object.values(PHOTOS).map((p, i) => <span key={p.page}>{i > 0 && ', '}<a className="underline" href={p.page} target="_blank" rel="noreferrer">{p.author}</a></span>)}</p>
     </article>
   );
 }
