@@ -68,6 +68,30 @@ const QUICK = [
   ['/m/schemes', Building2, 'Government help', 'Schemes, insurance and loans'],
 ] as const;
 
+// Cards floating at different depths; the scene tilts towards the finger or mouse.
+function Scene3D() {
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  return (
+    <div className="scene3d" onPointerLeave={() => setTilt({ x: 0, y: 0 })} onPointerMove={(e) => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const r = e.currentTarget.getBoundingClientRect();
+      setTilt({ x: (e.clientX - r.left) / r.width - 0.5, y: (e.clientY - r.top) / r.height - 0.5 });
+    }}>
+      <div className="stage3d" style={{ transform: `rotateX(${8 - tilt.y * 20}deg) rotateY(${-14 + tilt.x * 28}deg)` }}>
+        {QUICK.map(([to, Icon, title, text], n) => (
+          <div key={to} className="float3d" style={{ animationDelay: `${n * -1.4}s` }}>
+            <Link to={to} className="card3d" style={{ transform: `translateZ(${n % 3 ? 28 : 64}px)` }}>
+              <Icon size={28} className="text-sprout" aria-hidden />
+              <span className="mt-3 block font-bold">{title}</span>
+              <span className="mt-1 block text-xs text-leaf-100">{text}</span>
+            </Link>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Home() {
   const { t } = useApp();
   const stats = useLoad<any>('/stats');
@@ -81,7 +105,8 @@ export default function Home() {
       <div className="relative isolate overflow-hidden bg-leaf-900 text-white">
         <Photo name="hero" eager className="absolute inset-0 -z-20 h-full w-full" />
         <div className="absolute inset-0 -z-10 bg-leaf-900/70 sm:bg-transparent sm:bg-gradient-to-r sm:from-leaf-900/95 sm:via-leaf-900/70 sm:to-leaf-900/10" />
-        <div className="wrap pt-16 pb-28 sm:pt-28 sm:pb-40">
+        <div className="wrap grid items-center gap-10 pt-16 pb-28 sm:pt-28 sm:pb-40 lg:grid-cols-[1.2fr_1fr]">
+          <div>
           <p className="mb-5 border-l-4 border-sprout pl-3 font-semibold text-sprout">{t('tagline')}</p>
           <h1 className="max-w-3xl text-4xl leading-[1.08] font-bold sm:text-6xl">{t('hero')}</h1>
           <p className="mt-5 max-w-xl text-lg text-leaf-100 sm:text-xl">{t('subtitle')}</p>
@@ -89,6 +114,8 @@ export default function Home() {
             <Link to="/modules" className="btn !min-h-12 !bg-sprout !px-7 !text-leaf-900 hover:!bg-white">{t('explore')}<ArrowRight size={18} aria-hidden /></Link>
             <Link to="/signup?role=farmer" className="btn-light !min-h-12 !border-white/50 !bg-white/10 !px-7 !text-white backdrop-blur hover:!bg-white/25">{t('join')}</Link>
           </div>
+          </div>
+          <Scene3D />
         </div>
       </div>
 

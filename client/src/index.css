@@ -31,8 +31,15 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.012em; }
   .label { @apply mb-1.5 block text-sm font-semibold text-stone-700; }
   .badge { @apply inline-block rounded-md bg-leaf-100 px-2 py-0.5 text-xs font-semibold text-leaf-800 capitalize; }
   .icon-tile { @apply inline-grid size-11 shrink-0 place-items-center rounded-xl bg-leaf-100 text-leaf-800; }
+  .scene3d { perspective: 900px; touch-action: pan-y; }
+  .stage3d { @apply grid grid-cols-2 gap-4; transform-style: preserve-3d; transition: transform 0.2s ease-out; }
+  .float3d { transform-style: preserve-3d; animation: float3d 6s ease-in-out infinite; }
+  .card3d { @apply block h-full rounded-2xl border border-white/25 bg-white/10 p-4 text-white backdrop-blur-md sm:p-5; box-shadow: 0 30px 45px -20px rgb(0 0 0 / 0.65); }
+  .card3d:hover { @apply border-sprout bg-white/20; }
   .seg { @apply flex gap-1 overflow-x-auto rounded-xl border border-stone-200 bg-white p-1; }
 }
+
+@keyframes float3d { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
 
 @media print { header, footer, nav, aside, .no-print { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
