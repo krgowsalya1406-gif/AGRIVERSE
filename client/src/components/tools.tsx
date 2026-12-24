@@ -1,5 +1,6 @@
 // Calculators and interactive tools. These are formulas, not AI, and say what they assume.
 import { useState, type ReactNode } from 'react';
+import { MapPin } from 'lucide-react';
 import { api, inr, day } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useLoad } from '../lib/useLoad';
@@ -69,7 +70,7 @@ function LandMapper() {
     <div className="card space-y-3">
       <h3 className="text-lg font-semibold">Map your field by walking it</h3>
       <p className="text-sm text-stone-600">Stand at each corner, in order, and tap “Add corner”.</p>
-      <div className="flex flex-wrap gap-2"><button className="btn" onClick={add}>📍 Add corner</button><button className="btn-light" onClick={() => { setPts([]); setMsg(''); }}>Clear</button></div>
+      <div className="flex flex-wrap gap-2"><button className="btn" onClick={add}><MapPin size={18} aria-hidden />Add corner</button><button className="btn-light" onClick={() => { setPts([]); setMsg(''); }}>Clear</button></div>
       {msg && <p className="text-sm">{msg}</p>}
       {pts.length > 1 && <svg viewBox="0 0 200 200" className="mx-auto h-48 rounded-xl bg-soil-100"><polygon points={poly} className="fill-leaf-200 stroke-leaf-700" strokeWidth="2" /></svg>}
       <p className="font-bold text-leaf-900">{pts.length < 3 ? `${pts.length} corner(s) — need at least 3` : `${r(area / 4046.86, 2)} acres · ${r(area / 10000, 3)} hectares`}</p>

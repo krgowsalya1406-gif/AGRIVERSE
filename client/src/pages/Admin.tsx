@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ShieldCheck, Download } from 'lucide-react';
 import { api, day, inr, today } from '../lib/api';
 import { useLoad } from '../lib/useLoad';
 import { Page, Form, State, Empty } from '../components/ui';
@@ -39,7 +40,7 @@ function Table({ name }: { name: string }) {
   const cols = data?.[0] ? Object.keys(data[0]) : [];
   return (
     <div className="card space-y-3">
-      <a className="btn-light btn-sm" href={`/api/admin/report/${name}`} download>⬇ Download CSV report</a>
+      <a className="btn-light btn-sm" href={`/api/admin/report/${name}`} download><Download size={16} aria-hidden />Download CSV report</a>
       <State loading={loading} error={error || err} />
       {data?.length === 0 && <Empty>No {name} yet.</Empty>}
       {cols.length > 0 && (
@@ -76,8 +77,8 @@ function SchemeAdmin() {
 export default function Admin() {
   const [tab, setTab] = useState('analytics');
   return (
-    <Page title="Admin dashboard" sub="Manage accounts, marketplace, services, community and scheme information.">
-      <div className="flex gap-2 overflow-x-auto pb-1">{TABS.map((x) => <button key={x} onClick={() => setTab(x)} className={`shrink-0 capitalize ${tab === x ? 'btn btn-sm' : 'btn-light btn-sm'}`}>{x}</button>)}</div>
+    <Page title="Admin dashboard" icon={ShieldCheck} sub="Manage accounts, marketplace, services, community and scheme information.">
+      <div className="seg">{TABS.map((x) => <button key={x} onClick={() => setTab(x)} className={`shrink-0 capitalize ${tab === x ? 'btn btn-sm' : 'btn-light btn-sm'}`}>{x}</button>)}</div>
       {tab === 'analytics' ? <Analytics /> : tab === 'schemes' ? <SchemeAdmin /> : <Table key={tab} name={tab} />}
     </Page>
   );

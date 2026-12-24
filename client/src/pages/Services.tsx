@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Plus, Phone, CalendarCheck } from 'lucide-react';
 import { api, inr, day, today } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useLoad } from '../lib/useLoad';
@@ -22,7 +23,7 @@ export function Services({ category: base }: { category: string }) {
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <input className="input max-w-xs" placeholder="Filter by district" aria-label="District" value={district} onChange={(e) => setDistrict(e.target.value)} />
-        {canList && <button className="btn" onClick={() => setAdding(!adding)}>{adding ? 'Close' : '+ Post a listing'}</button>}
+        {canList && <button className="btn" onClick={() => setAdding(!adding)}>{adding ? 'Close' : <><Plus size={18} aria-hidden />Post a listing</>}</button>}
       </div>
       {adding && (
         <div className="rounded-xl bg-leaf-50 p-4">
@@ -45,7 +46,7 @@ export function Services({ category: base }: { category: string }) {
             <p className="text-sm text-stone-600">{l.owner_name} · {l.district}</p>
             {l.price != null && <p className="font-bold text-leaf-800">{inr(l.price)} / {l.price_unit}</p>}
             {l.description && <p className="mt-1 text-sm">{l.description}</p>}
-            {l.phone && <a className="mt-1 block text-sm font-semibold text-leaf-700 underline" href={`tel:${l.phone}`}>📞 {l.phone}</a>}
+            {l.phone && <a className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-leaf-700 underline" href={`tel:${l.phone}`}><Phone size={14} aria-hidden />{l.phone}</a>}
             {user && l.owner_id === user.id
               ? <button className="btn-light btn-sm mt-3" onClick={() => confirm('Remove this listing?') && api(`/listings/${l.id}`, 'DELETE').then(reload)}>Remove</button>
               : <button className="btn btn-sm mt-3" onClick={() => setBooking(booking === l.id ? null : l.id)}>{labour ? 'Apply / hire' : 'Request booking'}</button>}
@@ -68,7 +69,7 @@ export function Bookings() {
   const [err, setErr] = useState('');
   const act = (id: number, status: string) => api(`/bookings/${id}`, 'PATCH', { status }).then(reload).catch((e) => setErr(e.message));
   return (
-    <Page title={t('bookings')} sub="Requests you sent and requests for your listings.">
+    <Page title={t('bookings')} sub="Requests you sent and requests for your listings." icon={CalendarCheck}>
       <State loading={loading} error={error || err} />
       {data?.length === 0 && <Empty>No bookings yet.</Empty>}
       {data?.map((b) => {

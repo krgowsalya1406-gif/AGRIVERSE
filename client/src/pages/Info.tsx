@@ -1,5 +1,6 @@
 // Weather, market prices, expenses and government schemes.
 import { useState } from 'react';
+import { LocateFixed } from 'lucide-react';
 import { api, inr, day, today } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useLoad } from '../lib/useLoad';
@@ -17,7 +18,7 @@ export function Weather() {
           <input name="place" className="input" placeholder="Town or district" aria-label="Town or district" defaultValue={user?.district} />
           <button className="btn">Show</button>
         </form>
-        <button className="btn-light" onClick={() => navigator.geolocation?.getCurrentPosition((p) => setQuery(`lat=${p.coords.latitude}&lon=${p.coords.longitude}`), () => setGeoErr('Location permission denied.'))}>📍 My location</button>
+        <button className="btn-light" onClick={() => navigator.geolocation?.getCurrentPosition((p) => setQuery(`lat=${p.coords.latitude}&lon=${p.coords.longitude}`), () => setGeoErr('Location permission denied.'))}><LocateFixed size={18} aria-hidden />My location</button>
       </div>
       {geoErr && <Note tone="warn">{geoErr}</Note>}
       <State loading={loading} error={error} />

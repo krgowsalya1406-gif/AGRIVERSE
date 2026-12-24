@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { Sparkles, Mic, Volume2 } from 'lucide-react';
+import { AI_ICONS } from '../components/icons';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
 import { canListen, listen, speak } from '../lib/voice';
@@ -56,23 +58,23 @@ export default function AI() {
   }
 
   return (
-    <Page title={`✨ ${t('ai')}`} sub="Advice from an AI model. It can be wrong: confirm important decisions with your agriculture officer or Krishi Vigyan Kendra.">
+    <Page title={t('ai')} icon={Sparkles} sub="Advice from an AI model. It can be wrong: confirm important decisions with your agriculture officer or Krishi Vigyan Kendra.">
       {status && !status.ai && <Note tone="warn"><b>AI is not configured on this server yet.</b> No analysis will be shown until the administrator adds an API key (ANTHROPIC_API_KEY). The calculators in each module work without it.</Note>}
       {!user && <NeedSignIn what="use the AI tools" />}
-      <div className="grid gap-5 lg:grid-cols-[18rem_1fr]">
-        <nav className="flex gap-2 overflow-x-auto pb-2 lg:flex-col" aria-label="AI tools">
-          {AI_TOOLS.map(([id, icon, name]) => (
-            <button key={id} onClick={() => { setParams({ tool: id }); setError(''); }} className={`shrink-0 rounded-xl px-3 py-2 text-left text-sm font-medium ${id === tool[0] ? 'bg-leaf-700 text-white' : 'bg-white hover:bg-leaf-50'}`}>{icon} {name}</button>
-          ))}
+      <div className="grid gap-5 xl:grid-cols-[17rem_1fr]">
+        <nav className="flex gap-2 overflow-x-auto pb-2 xl:flex-col" aria-label="AI tools">
+          {AI_TOOLS.map(([id, , name]) => { const Icon = AI_ICONS[id]; return (
+            <button key={id} onClick={() => { setParams({ tool: id }); setError(''); }} className={`flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 rounded-xl border px-3 text-left text-sm font-semibold ${id === tool[0] ? 'border-leaf-700 bg-leaf-700 text-white' : 'border-stone-200 bg-white hover:border-leaf-500'}`}><Icon size={18} className="shrink-0" aria-hidden />{name}</button>
+          ); })}
         </nav>
         <div className="space-y-4">
           <form key={tool[0]} onSubmit={send} className="card space-y-3">
-            <h2 className="text-xl font-bold">{tool[1]} {tool[2]}</h2>
+            <h2 className="text-xl font-bold">{tool[2]}</h2>
             {tool[4] && <label className="block"><span className="label">Photo * (opens camera on phones)</span><input type="file" name="image" accept="image/jpeg,image/png,image/webp" required className="input" /></label>}
             <label className="block"><span className="label">{tool[3]}</span><textarea className="input" rows={4} required maxLength={3000} value={question} onChange={(e) => setQuestion(e.target.value)} /></label>
             <div className="flex flex-wrap items-center gap-2">
               <button className="btn" disabled={busy || !user || !status?.ai}>{busy ? 'Thinking…' : t('ask')}</button>
-              {canListen() && <button type="button" className="btn-light" disabled={hearing} onClick={() => { setHearing(true); setError(''); listen(replyLang, (x) => setQuestion((v) => `${v} ${x}`.trim()), (er) => { setHearing(false); if (er) setError(er); }); }}>🎤 {hearing ? '…' : LANGS[replyLang]}</button>}
+              {canListen() && <button type="button" className="btn-light" disabled={hearing} onClick={() => { setHearing(true); setError(''); listen(replyLang, (x) => setQuestion((v) => `${v} ${x}`.trim()), (er) => { setHearing(false); if (er) setError(er); }); }}><Mic size={18} aria-hidden />{hearing ? '…' : LANGS[replyLang]}</button>}
               <label className="ml-auto flex items-center gap-2 text-sm">Language<select className="input !w-auto" value={replyLang} onChange={(e) => setReplyLang(e.target.value as Lang)}>{Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             </div>
             {!canListen() && <p className="text-xs text-stone-500">Voice input needs a browser with speech recognition, such as Chrome.</p>}
@@ -82,7 +84,7 @@ export default function AI() {
             <article key={log.length - i} className="card">
               <p className="text-sm text-stone-500">{m.tool}: {m.q}</p>
               <p className="mt-2 whitespace-pre-wrap">{m.a}</p>
-              <div className="mt-3 flex gap-2"><button className="btn-light btn-sm" onClick={() => speak(m.a, replyLang)}>🔊 Read aloud</button><button className="btn-light btn-sm" onClick={() => speechSynthesis?.cancel()}>Stop</button></div>
+              <div className="mt-3 flex gap-2"><button className="btn-light btn-sm" onClick={() => speak(m.a, replyLang)}><Volume2 size={16} aria-hidden />Read aloud</button><button className="btn-light btn-sm" onClick={() => speechSynthesis?.cancel()}>Stop</button></div>
             </article>
           ))}
         </div>

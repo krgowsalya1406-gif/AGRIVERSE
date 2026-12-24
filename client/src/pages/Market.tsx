@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Wheat, Carrot, Apple, Bean, Flame, Milk, Package, Plus, Store, ReceiptText, ArrowLeft, Printer, Phone, type LucideIcon } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { api, inr, day } from '../lib/api';
 import { useApp } from '../lib/app';
@@ -6,15 +7,16 @@ import { useLoad } from '../lib/useLoad';
 import { Page, Form, State, Empty, NeedSignIn, Note, type Field } from '../components/ui';
 
 const CATS = ['grains', 'vegetables', 'fruits', 'pulses', 'spices', 'dairy', 'other'];
-const EMOJI: Record<string, string> = { grains: '🌾', vegetables: '🥬', fruits: '🥭', pulses: '🫘', spices: '🌶️', dairy: '🥛', other: '📦' };
+const CAT_ICONS: Record<string, LucideIcon> = { grains: Wheat, vegetables: Carrot, fruits: Apple, pulses: Bean, spices: Flame, dairy: Milk, other: Package };
 
 export function ProductCard({ p }: { p: any }) {
   const { lowData } = useApp();
+  const CatIcon = CAT_ICONS[p.category] ?? Package;
   return (
     <Link to={`/market/${p.id}`} className="card card-hover overflow-hidden !p-0">
       {p.image_id && !lowData
         ? <img src={`/api/images/${p.image_id}`} alt={p.name} loading="lazy" className="h-40 w-full object-cover" />
-        : <div className="grid h-40 place-items-center bg-soil-100 text-5xl" aria-hidden>{EMOJI[p.category]}</div>}
+        : <div className="grid h-40 place-items-center bg-soil-100 text-soil-500"><CatIcon size={44} strokeWidth={1.5} aria-hidden /></div>}
       <div className="p-4">
         <h3 className="font-semibold">{p.name}</h3>
         <p className="text-lg font-bold text-leaf-800">{inr(p.price)} <span className="text-sm font-normal">/ {p.unit}</span></p>
@@ -46,8 +48,8 @@ export default function Market() {
   const farmer = user?.role === 'farmer';
   const { data, error, loading, reload } = useLoad<any[]>(tab === 'mine' ? '/products/mine' : `/products?${query}`);
   return (
-    <Page title={t('marketplace')} sub="Buy directly from farmers. Compare prices and search by location."
-      actions={farmer ? <button className="btn" onClick={() => setEdit(edit ? null : 'new')}>{edit ? 'Close' : '+ Sell a product'}</button> : !user && <Link to="/signup" className="btn">Sell or buy — join free</Link>}>
+    <Page title={t('marketplace')} sub="Buy directly from farmers. Compare prices and search by location." icon={Store} photo="market"
+      actions={farmer ? <button className="btn" onClick={() => setEdit(edit ? null : 'new')}>{edit ? 'Close' : <><Plus size={18} aria-hidden />Sell a product</>}</button> : !user && <Link to="/signup" className="btn">Sell or buy — join free</Link>}>
       {edit && (
         <div className="card"><h2 className="mb-3 text-xl font-bold">{edit === 'new' ? 'List a product' : `Edit ${edit.name}`}</h2>
           <Form key={edit.id ?? 'new'} submit="Save product" fields={productFields(edit === 'new' ? null : edit, user?.district)} onSubmit={async (_, fd) => {
@@ -57,7 +59,7 @@ export default function Market() {
             setEdit(null); setTab('mine'); reload();
           }} /></div>
       )}
-      {farmer && <div className="flex gap-2"><button className={tab === 'browse' ? 'btn btn-sm' : 'btn-light btn-sm'} onClick={() => setTab('browse')}>Browse</button><button className={tab === 'mine' ? 'btn btn-sm' : 'btn-light btn-sm'} onClick={() => setTab('mine')}>My products</button></div>}
+      {farmer && <div className="seg w-fit"><button className={tab === 'browse' ? 'btn btn-sm' : 'btn-light btn-sm'} onClick={() => setTab('browse')}>Browse</button><button className={tab === 'mine' ? 'btn btn-sm' : 'btn-light btn-sm'} onClick={() => setTab('mine')}>My products</button></div>}
       {tab === 'browse' && (
         <form className="card grid gap-2 sm:grid-cols-5" onSubmit={(e) => { e.preventDefault(); setQuery(new URLSearchParams([...new FormData(e.currentTarget)].filter(([, v]) => v) as [string, string][]).toString()); }}>
           <input className="input" name="search" placeholder="Product" aria-label="Product" />
@@ -86,7 +88,7 @@ export function Product() {
   const { user, lowData } = useApp();
   const { data: p, error, loading, reload } = useLoad<any>(`/products/${id}`);
   return (
-    <Page title={p?.name || 'Product'} actions={<Link to="/market" className="btn-light btn-sm">← Marketplace</Link>}>
+    <Page title={p?.name || 'Product'} actions={<Link to="/market" className="btn-light btn-sm"><ArrowLeft size={16} aria-hidden />Marketplace</Link>}>
       <State loading={loading} error={error} />
       {p && (
         <div className="grid items-start gap-5 md:grid-cols-2">
@@ -95,7 +97,7 @@ export function Product() {
             <p className="text-3xl font-bold text-leaf-800">{inr(p.price)} <span className="text-base font-normal">/ {p.unit}</span></p>
             <p>{p.quantity} {p.unit} available · {p.quality || 'Grade not stated'}</p>
             <p className="text-stone-600">{p.farmer_name}, {[p.village, p.district, p.state].filter(Boolean).join(', ')}</p>
-            {p.farmer_mobile && <a href={`tel:${p.farmer_mobile}`} className="btn-light">📞 {p.farmer_mobile}</a>}
+            {p.farmer_mobile && <a href={`tel:${p.farmer_mobile}`} className="btn-light"><Phone size={16} aria-hidden />{p.farmer_mobile}</a>}
             {p.description && <p>{p.description}</p>}
           </div>
           <div className="space-y-5">
@@ -128,7 +130,7 @@ export function Orders() {
   const [open, setOpen] = useState('');
   const run = (url: string, method: string, body: unknown) => { setErr(''); api(url, method, body).then(reload).catch((e) => setErr(e.message)); };
   return (
-    <Page title={t('orders')} sub="Orders, deliveries, payments and invoices." actions={<button className="btn-light btn-sm no-print" onClick={() => print()}>🖨 Print</button>}>
+    <Page title={t('orders')} sub="Orders, deliveries, payments and invoices." icon={ReceiptText} actions={<button className="btn-light btn-sm no-print" onClick={() => print()}><Printer size={16} aria-hidden />Print</button>}>
       <State loading={loading} error={error || err} />
       {data?.length === 0 && <Empty>No orders yet.</Empty>}
       {data?.map((o) => {

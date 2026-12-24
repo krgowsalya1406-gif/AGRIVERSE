@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useApp } from '../lib/app';
+import { CircleCheck, UserRound } from 'lucide-react';
 import { LANGS } from '../lib/i18n';
 import { Form, Note, Photo, Page, type Field } from '../components/ui';
 
@@ -28,12 +29,14 @@ function Password({ name, label, auto }: { name: string; label: string; auto: st
 }
 
 const Shell = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <div className="mx-auto grid max-w-5xl gap-6 px-4 py-10 lg:grid-cols-2">
-    <div className="relative hidden overflow-hidden rounded-3xl lg:block">
-      <Photo name="planting" className="absolute inset-0 h-full w-full" />
-      <p className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 p-6 font-semibold text-white">Every Farmer. Every Need. One Platform.</p>
+  <div className="wrap grid items-start gap-8 py-8 sm:py-12 lg:grid-cols-[1fr_1.1fr]">
+    <div className="relative isolate hidden min-h-[36rem] flex-col justify-end overflow-hidden rounded-3xl bg-leaf-900 p-8 text-white lg:sticky lg:top-24 lg:flex">
+      <Photo name="harvest" className="absolute inset-0 -z-20 h-full w-full" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-leaf-900 via-leaf-900/40 to-transparent" />
+      <p className="font-display text-3xl leading-tight font-bold">Every Farmer. Every Need. One Platform.</p>
+      <ul className="mt-5 space-y-2.5 text-leaf-100">{['Forty tools for the whole season', 'Sell directly to buyers', 'Tamil, English and Hindi'].map((x) => <li key={x} className="flex items-center gap-2.5"><CircleCheck size={18} className="text-sprout" aria-hidden />{x}</li>)}</ul>
     </div>
-    <div className="card !p-7"><h1 className="mb-5 text-3xl font-bold text-leaf-900">{title}</h1>{children}</div>
+    <div className="card mx-auto w-full max-w-xl !p-6 shadow-lift sm:!p-9"><h1 className="mb-6 text-2xl font-bold text-leaf-900 sm:text-3xl">{title}</h1>{children}</div>
   </div>
 );
 
@@ -123,7 +126,7 @@ export function Profile() {
   if (farm === undefined) { api('/auth/farm').then((r) => setFarm(r.farm)).catch(() => setFarm(null)); }
   const u = user!;
   return (
-    <Page title={t('profile')} sub={u.email}>
+    <Page title={t('profile')} sub={u.email} icon={UserRound}>
       {params.get('complete') && !u.mobile && <Note>Welcome! Please complete your details and choose your role.</Note>}
       <div className="card"><h2 className="mb-3 text-xl font-bold">Your details</h2>
         <Form reset={false} submit={t('save')} fields={[...personal(u), ...(!u.mobile && u.role !== 'admin' ? [{ name: 'role', label: 'I am a', options: ROLES, value: u.role }] : [])]}

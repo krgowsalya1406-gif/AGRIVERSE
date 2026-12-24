@@ -43,6 +43,15 @@ const T = {
   lowdata: ['Low data', 'குறைந்த டேட்டா', 'कम डेटा'],
   voice: ['Voice', 'குரல்', 'आवाज़'],
   ask: ['Ask', 'கேள்', 'पूछें'],
+  Plan: ['Plan', 'திட்டமிடல்', 'योजना'],
+  Grow: ['Grow', 'வளர்ப்பு', 'उगाना'],
+  Protect: ['Protect', 'பாதுகாப்பு', 'सुरक्षा'],
+  Resources: ['Resources', 'வளங்கள்', 'संसाधन'],
+  Harvest: ['Harvest', 'அறுவடை', 'कटाई'],
+  Sell: ['Sell', 'விற்பனை', 'बिक्री'],
+  Finance: ['Finance', 'நிதி', 'वित्त'],
+  Support: ['Support', 'உதவி', 'सहायता'],
+  Allied: ['Allied', 'துணைத் தொழில்கள்', 'सहायक धंधे'],
 } satisfies Record<string, [string, string, string]>;
 
 export type Key = keyof typeof T;
